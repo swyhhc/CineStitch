@@ -1,0 +1,607 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CineStitch - 最终完善版</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Amatic+SC:wght@700&family=Patrick+Hand&display=swap" rel="stylesheet">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        :root {
+            --ink-color: #222;
+            --paper-color: #f8f7f2;
+            --sketch-shadow: 3px 3px 0px 0px rgba(0,0,0,0.15);
+        }
+        body { 
+            font-family: 'Patrick Hand', cursive, sans-serif;
+            background-color: var(--paper-color);
+            color: var(--ink-color);
+            background-image: url("data:image/svg+xml,%3Csvg width='100' height='100' viewBox='0 0 100 100' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noiseFilter'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100' height='100' filter='url(%23noiseFilter)' opacity='0.05'/%3E%3C/svg%3E");
+        }
+        h1, h2, h3, button, .sketch-title {
+            font-family: 'Amatic SC', cursive, sans-serif;
+            letter-spacing: 0.05em;
+        }
+        .sketch-box {
+            background: white;
+            border: 2px solid var(--ink-color);
+            border-radius: 2px 8px 3px 6px / 5px 3px 7px 4px;
+            box-shadow: var(--sketch-shadow);
+            transition: all 0.2s ease-in-out;
+            cursor: pointer;
+        }
+        .sketch-box:hover {
+            transform: translate(-1px, -1px);
+            box-shadow: 4px 4px 0px 0px var(--ink-color);
+        }
+        
+        /* 主图模式（反色） */
+        .sketch-box.is-header {
+            background: var(--ink-color);
+            color: white;
+            margin-top: 24px;
+            transform: rotate(-1deg);
+            border-color: black;
+            position: relative;
+        }
+        /* 给主图加一个“剪刀”装饰，暗示这里切开了 */
+        .sketch-box.is-header::before {
+            content: '✂';
+            position: absolute;
+            top: -24px;
+            left: 50%;
+            transform: translateX(-50%);
+            font-size: 16px;
+            color: var(--ink-color);
+        }
+        .sketch-box.is-header:hover {
+            transform: rotate(-1deg) translate(-1px, -1px);
+        }
+        .sketch-box.is-header .delete-btn {
+            border-color: white;
+            color: white;
+            background: transparent;
+        }
+        .sketch-box.is-header .delete-btn:hover {
+            background: white;
+            color: black;
+        }
+
+        /* 状态标签 (序号) */
+        .status-label {
+            font-family: 'Amatic SC', cursive;
+            font-size: 1.2rem;
+            min-width: 24px;
+            text-align: center;
+        }
+
+        .sketch-btn-primary {
+            background: var(--ink-color);
+            color: white;
+            border: 2px solid var(--ink-color);
+            background-image: linear-gradient(45deg, transparent 0%, transparent 45%, white 50%, transparent 55%, transparent 100%);
+            background-size: 10px 10px;
+            border-radius: 4px 12px 6px 9px;
+            box-shadow: var(--sketch-shadow);
+            transition: all 0.2s;
+        }
+        .sketch-btn-primary:hover {
+             transform: translate(-2px, -2px);
+             box-shadow: 4px 4px 0px 0px rgba(0,0,0,0.3);
+             background-color: #000;
+        }
+        .sketch-btn-primary:disabled {
+            background: #999;
+            border-color: #999;
+            color: #ddd;
+            cursor: not-allowed;
+            box-shadow: none;
+            transform: none;
+        }
+        .sketch-btn-secondary {
+            background: white;
+            color: var(--ink-color);
+            border: 2px solid var(--ink-color);
+            border-radius: 6px 3px 8px 5px;
+            box-shadow: var(--sketch-shadow);
+            transition: all 0.2s;
+        }
+        .sketch-btn-secondary:hover {
+            transform: translate(-1px, -1px);
+            box-shadow: 3px 3px 0px 0px var(--ink-color);
+            background-color: #f0f0f0;
+        }
+        .custom-scroll::-webkit-scrollbar { width: 8px; height: 8px; }
+        .custom-scroll::-webkit-scrollbar-track { background: transparent; border-left: 2px dashed #ccc; border-top: 2px dashed #ccc;}
+        .custom-scroll::-webkit-scrollbar-thumb { background: #555; border: 2px solid var(--paper-color); border-radius: 10px; }
+        .custom-scroll::-webkit-scrollbar-thumb:hover { background: #222; }
+        @keyframes slideIn { from { opacity: 0; transform: translateY(-10px); } to { opacity: 1; transform: translateY(0); } }
+        .animate-slide-in { animation: slideIn 0.2s ease-out forwards; }
+        input[type=range] { -webkit-appearance: none; background: transparent; }
+        input[type=range]::-webkit-slider-thumb {
+            -webkit-appearance: none; height: 18px; width: 18px;
+            border: 2px solid var(--ink-color); background: var(--ink-color); 
+            border-radius: 50%; cursor: pointer; margin-top: -7px;
+            box-shadow: 2px 2px 0px 0px rgba(0,0,0,0.2);
+        }
+        input[type=range]::-webkit-slider-runnable-track {
+            width: 100%; height: 4px; background: transparent; border: 2px solid var(--ink-color); border-radius: 4px;
+        }
+        #scan-progress {
+            background: repeating-linear-gradient(45deg, var(--ink-color), var(--ink-color) 10px, #555 10px, #555 20px);
+            border-right: 2px solid white;
+        }
+        .sketch-video-container {
+            border: 3px solid var(--ink-color);
+            border-radius: 8px;
+            box-shadow: 6px 6px 0px 0px rgba(0,0,0,0.1);
+            background: #000;
+            overflow: hidden;
+        }
+    </style>
+</head>
+<body class="h-screen flex flex-col overflow-hidden">
+
+    <header class="h-14 flex-none bg-white border-b-2 border-dashed border-gray-800 flex items-center justify-between px-6 z-50">
+        <div class="flex items-center gap-2">
+            <svg class="w-6 h-6 text-black" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M7 4v16M17 4v16M3 8h4m10 0h4M3 12h18M3 16h4m10 0h4M4 20h16a1 1 0 001-1V5a1 1 0 00-1-1H4a1 1 0 00-1 1v14a1 1 0 001 1z"></path></svg>
+            <h1 class="font-bold text-2xl tracking-wider">CineStitch Final</h1>
+        </div>
+        <div class="flex gap-4 items-center">
+             <button onclick="location.reload()" class="text-sm underline hover:no-underline">清空重来</button>
+             <div class="text-sm font-bold border-2 border-black px-2 py-0.5 transform -rotate-2" style="border-radius: 4px 8px 4px 6px;">V1.7 Gallery</div>
+        </div>
+    </header>
+
+    <main class="flex-1 flex overflow-hidden relative">
+        <div id="upload-layer" class="absolute inset-0 z-20 flex flex-col items-center justify-center transition-opacity duration-300 p-6">
+            <div class="sketch-box p-12 text-center max-w-md bg-[url('data:image/svg+xml;utf8,<svg xmlns=http://www.w3.org/2000/svg width=10 height=10><path d=M0 10L10 0M-1 1L1 -1M9 11L11 9 stroke=rgba(0,0,0,0.05) /></svg>')] hover:bg-white transition-all duration-300" onclick="document.getElementById('file-input').click()">
+                <div class="w-16 h-16 border-2 border-dashed border-black rounded-full flex items-center justify-center mx-auto mb-6 text-4xl text-black">+</div>
+                <h2 class="text-3xl font-bold mb-4">打开素材</h2>
+                <p class="text-lg leading-relaxed">支持视频极速扫描<br>或批量图片拼接</p>
+                <p class="text-sm mt-4 text-gray-500 font-bold">( 黑白手绘模式 )</p>
+                <input type="file" id="file-input" class="hidden" accept="video/*,image/*" multiple>
+            </div>
+        </div>
+
+        <div class="w-full h-full flex">
+            <div class="flex-1 flex flex-col min-w-0 relative p-6 bg-gray-100/50">
+                <div id="video-container" class="flex-1 flex items-center justify-center relative sketch-video-container group hidden">
+                    <video id="main-video" class="max-w-full max-h-full" controls playsinline></video>
+                    <div id="scan-overlay" class="absolute inset-0 bg-black/90 z-30 hidden flex flex-col items-center justify-center text-white">
+                        <div class="w-12 h-12 border-4 border-white border-dashed rounded-full animate-spin mb-6" style="border-top-color: transparent;"></div>
+                        <h3 class="text-2xl font-bold mb-2 sketch-title">正在扫描...</h3>
+                        <p class="text-sm mb-6">4倍速快进中 // 绝不漏帧</p>
+                        <div class="w-64 h-4 border-2 border-white rounded-full overflow-hidden p-0.5">
+                            <div id="scan-progress" class="h-full w-0 transition-all duration-100"></div>
+                        </div>
+                        <p id="scan-status" class="text-sm mt-2 font-bold">0%</p>
+                        <button onclick="stopTurboScan()" class="mt-8 px-6 py-2 border-2 border-white text-white hover:bg-white hover:text-black transition sketch-title text-lg">停止扫描 X</button>
+                    </div>
+                    <div id="image-mode-placeholder" class="hidden absolute inset-0 flex flex-col items-center justify-center bg-gray-100 text-gray-400">
+                        <svg class="w-16 h-16 text-gray-300 mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"></path></svg>
+                        <p class="text-xl sketch-title text-gray-500">图片模式</p>
+                    </div>
+                </div>
+
+                <div class="mt-6 h-20 sketch-box flex items-center justify-between px-8 flex-none bg-white">
+                    <div class="flex flex-col">
+                        <span id="status-text" class="text-sm font-bold text-gray-500 uppercase tracking-wider" style="font-family: 'Amatic SC';">Ready</span>
+                        <span id="time-display" class="text-lg font-bold">00:00</span>
+                    </div>
+                    <div class="flex gap-4 items-center">
+                        <button id="btn-manual" onclick="captureFrame()" class="sketch-btn-secondary px-4 py-2 text-lg">手动补图</button>
+                        <button id="btn-auto" onclick="startTurboScan()" class="sketch-btn-primary px-6 py-3 text-xl font-bold flex items-center gap-2">
+                            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z"></path></svg>
+                            开始极速分析
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="w-80 flex-none bg-white border-l-2 border-dashed border-gray-800 flex flex-col h-full z-10">
+                <div class="h-14 flex-none px-6 border-b-2 border-dashed border-gray-800 flex justify-between items-center">
+                    <h3 class="font-bold text-xl">素材草稿箱</h3>
+                    <span id="count-badge" class="font-bold border-2 border-black px-2 py-1 rounded text-sm transform rotate-3">0</span>
+                </div>
+                
+                <div id="shot-list" class="flex-1 min-h-0 overflow-y-auto custom-scroll p-4 space-y-5 bg-[url('data:image/svg+xml;utf8,<svg xmlns=http://www.w3.org/2000/svg width=20 height=20><rect width=20 height=20 fill=white /><circle cx=10 cy=10 r=1 fill=rgba(0,0,0,0.1) /></svg>')]">
+                    <div class="flex flex-col items-center justify-center mt-24 text-gray-400 text-lg empty-tip">
+                        <div class="w-16 h-16 border-2 border-dashed border-gray-300 rounded-full flex items-center justify-center mb-4">?</div>
+                        <p>暂无素材</p>
+                    </div>
+                </div>
+                <div class="px-4 py-2 text-xs text-center text-gray-400 font-bold border-t-2 border-dashed border-gray-800">
+                    点击图片 [ 切分 ] // 自动重置序号
+                </div>
+                <div class="p-6 bg-white">
+                    <button id="btn-generate" onclick="openPreview()" class="sketch-btn-primary w-full py-4 text-2xl disabled:opacity-50 disabled:cursor-not-allowed disabled:box-shadow-none disabled:transform-none" disabled>
+                        生成台词长图 ->
+                    </button>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <div id="result-modal" class="fixed inset-0 z-[100] bg-black/95 backdrop-blur-sm hidden flex flex-col items-center justify-center">
+        <div class="absolute top-0 left-0 right-0 h-20 flex items-center justify-between px-8 z-50 bg-gradient-to-b from-black/80 to-transparent">
+             <h2 class="font-bold text-3xl text-white sketch-title tracking-widest">DARKROOM</h2>
+             <div class="flex items-center gap-6">
+                <div class="flex items-center gap-3 bg-white/10 px-4 py-2 rounded border border-white/20 backdrop-blur-md">
+                    <span class="text-lg font-bold text-white">裁切:</span>
+                    <input type="range" id="crop-slider" min="10" max="50" value="22" class="w-32" oninput="updateStitch()">
+                    <span id="crop-value" class="text-lg font-bold w-10 text-right text-white">22%</span>
+                </div>
+                <button onclick="closePreview()" class="text-3xl font-bold text-white hover:scale-110 transition">✕</button>
+             </div>
+        </div>
+
+        <div id="final-container" class="w-full h-full flex flex-row items-center overflow-x-auto custom-scroll px-12 gap-12 pb-12 pt-20">
+            </div>
+
+        <div id="generating-loading" class="absolute inset-0 flex items-center justify-center bg-black/80 z-40 hidden">
+            <div class="sketch-title text-4xl text-white animate-pulse">正在显影中...</div>
+        </div>
+    </div>
+
+    <canvas id="hd-canvas" class="hidden"></canvas>
+    <canvas id="diff-canvas" class="hidden" width="64" height="16"></canvas>
+
+    <script>
+        // ... (上传、扫描、分析逻辑与 V1.6 保持完全一致，省略未改动部分以节省篇幅，核心逻辑见下文) ...
+        const video = document.getElementById('main-video');
+        const uploadLayer = document.getElementById('upload-layer');
+        const scanOverlay = document.getElementById('scan-overlay');
+        const scanProgress = document.getElementById('scan-progress');
+        const scanStatus = document.getElementById('scan-status');
+        const imagePlaceholder = document.getElementById('image-mode-placeholder');
+        const hdCanvas = document.getElementById('hd-canvas');
+        const hdCtx = hdCanvas.getContext('2d');
+        const diffCanvas = document.getElementById('diff-canvas');
+        const diffCtx = diffCanvas.getContext('2d', { willReadFrequently: true });
+        const shotList = document.getElementById('shot-list');
+        const countBadge = document.getElementById('count-badge');
+        const btnAuto = document.getElementById('btn-auto');
+        const btnManual = document.getElementById('btn-manual');
+        const btnGenerate = document.getElementById('btn-generate');
+        let shotCount = 0;
+        let isVideoMode = false;
+        let isScanning = false;
+        let lastFingerprint = null; 
+
+        document.getElementById('file-input').addEventListener('change', (e) => {
+            const files = Array.from(e.target.files);
+            if (files.length === 0) return;
+            const isVideo = files[0].type.startsWith('video/');
+            if (isVideo) {
+                isVideoMode = true;
+                video.src = URL.createObjectURL(files[0]);
+                video.load();
+                uploadLayer.classList.add('opacity-0', 'pointer-events-none');
+                imagePlaceholder.classList.add('hidden');
+                document.getElementById('video-container').classList.remove('hidden');
+                video.classList.remove('hidden');
+                btnAuto.classList.remove('hidden');
+                btnManual.classList.remove('hidden');
+            } else {
+                isVideoMode = false;
+                uploadLayer.classList.add('opacity-0', 'pointer-events-none');
+                video.classList.add('hidden');
+                imagePlaceholder.classList.remove('hidden');
+                document.getElementById('video-container').classList.remove('hidden');
+                btnAuto.classList.add('hidden');
+                btnManual.classList.add('hidden');
+                handleImageUploads(files);
+            }
+        });
+
+        async function handleImageUploads(files) {
+            files.sort((a, b) => a.name.localeCompare(b.name));
+            for (let i = 0; i < files.length; i++) {
+                const url = await readFileAsDataURL(files[i]);
+                addShotToSidebar(url, i); 
+            }
+        }
+        function readFileAsDataURL(file) {
+            return new Promise(resolve => {
+                const reader = new FileReader();
+                reader.onload = e => resolve(e.target.result);
+                reader.readAsDataURL(file);
+            });
+        }
+        video.addEventListener('loadedmetadata', () => {
+            hdCanvas.width = video.videoWidth;
+            hdCanvas.height = video.videoHeight;
+        });
+
+        function startTurboScan() {
+            if (!video.duration) return;
+            isScanning = true;
+            lastFingerprint = null;
+            scanOverlay.classList.remove('hidden');
+            btnAuto.disabled = true;
+            video.currentTime = 0;
+            video.muted = true; 
+            video.playbackRate = 4.0; 
+            video.play();
+            if ('requestVideoFrameCallback' in video) {
+                video.requestVideoFrameCallback(processFrame);
+            } else {
+                alert("请使用最新版 Chrome 浏览器");
+                video.playbackRate = 1.0; 
+                requestAnimationFrame(fallbackLoop);
+            }
+        }
+        function stopTurboScan() {
+            isScanning = false;
+            video.pause();
+            video.playbackRate = 1.0;
+            video.muted = false;
+            scanOverlay.classList.add('hidden');
+            btnAuto.disabled = false;
+            scanProgress.style.width = '0%';
+        }
+        function processFrame(now, metadata) {
+            if (!isScanning) return;
+            const progress = (video.currentTime / video.duration) * 100;
+            scanProgress.style.width = `${progress}%`;
+            scanStatus.innerText = `${Math.round(progress)}%`;
+            analyzeCurrentFrame();
+            if (video.currentTime >= video.duration || video.ended) {
+                stopTurboScan();
+                return;
+            }
+            video.requestVideoFrameCallback(processFrame);
+        }
+        function fallbackLoop() {
+            if (!isScanning) return;
+            analyzeCurrentFrame();
+            if (video.ended) { stopTurboScan(); return; }
+            requestAnimationFrame(fallbackLoop);
+        }
+        function analyzeCurrentFrame() {
+            const w = 64; const h = 16;
+            const subtitleH = video.videoHeight * 0.20;
+            const subtitleY = video.videoHeight - subtitleH;
+            const safeMarginX = video.videoWidth * 0.10;
+            const safeW = video.videoWidth - (safeMarginX * 2);
+            diffCtx.drawImage(video, safeMarginX, subtitleY, safeW, subtitleH, 0, 0, w, h);
+            const imageData = diffCtx.getImageData(0, 0, w, h);
+            const data = imageData.data;
+            let currentFingerprint = new Array(w).fill(0);
+            let totalWhitePixels = 0;
+            for (let x = 0; x < w; x++) {
+                for (let y = 0; y < h; y++) {
+                    const idx = (y * w + x) * 4;
+                    const r = data[idx]; const g = data[idx+1]; const b = data[idx+2];
+                    if ((r*0.299 + g*0.587 + b*0.114) > 200) {
+                        currentFingerprint[x]++;
+                        totalWhitePixels++;
+                    }
+                }
+            }
+            if (totalWhitePixels < 10) return;
+            if (!lastFingerprint) {
+                lastFingerprint = currentFingerprint;
+                captureFrame();
+                return;
+            }
+            let diffScore = 0;
+            for (let i = 0; i < w; i++) diffScore += Math.abs(currentFingerprint[i] - lastFingerprint[i]);
+            if (diffScore > 30) {
+                captureFrame();
+                lastFingerprint = currentFingerprint;
+            }
+        }
+        function captureFrame() {
+            hdCtx.drawImage(video, 0, 0, hdCanvas.width, hdCanvas.height);
+            const imgUrl = hdCanvas.toDataURL('image/jpeg', 0.85);
+            addShotToSidebar(imgUrl, video.currentTime);
+        }
+
+        // ========================
+        // V1.7 核心修改：列表插入与序号更新
+        // ========================
+        function addShotToSidebar(url, timeOrIndex) {
+            document.querySelector('.empty-tip').style.display = 'none';
+            shotCount++;
+            countBadge.innerText = shotCount;
+            btnGenerate.disabled = false;
+            
+            let displayTime = isVideoMode 
+                ? `${Math.floor(timeOrIndex/60).toString().padStart(2,'0')}:${Math.floor(timeOrIndex%60).toString().padStart(2,'0')}`
+                : `IMG ${timeOrIndex + 1}`;
+
+            const div = document.createElement('div');
+            div.dataset.time = timeOrIndex; 
+            div.className = 'shot-item sketch-box group relative overflow-hidden transition-all animate-slide-in shrink-0';
+            div.style.transform = `rotate(${Math.random() * 2 - 1}deg)`; 
+            div.onclick = function(e) { toggleHeader(this, e) };
+            
+            div.innerHTML = `
+                <div class="relative border-b-2 border-dashed border-gray-800 pointer-events-none">
+                    <img src="${url}" class="w-full h-auto">
+                </div>
+                <button onclick="removeShot(this, event)" class="delete-btn absolute top-2 right-2 bg-white border-2 border-black hover:bg-black hover:text-white text-black w-6 h-6 flex items-center justify-center rounded-full opacity-0 group-hover:opacity-100 transition font-bold z-10">✕</button>
+                <div class="px-4 py-3 flex justify-between items-center pointer-events-none transition-colors duration-200">
+                    <span class="text-lg font-bold">${displayTime}</span>
+                    <span class="text-lg font-bold border border-current px-2 rounded transform rotate-2 status-label">...</span>
+                </div>
+            `;
+            
+            const list = document.getElementById('shot-list');
+            const items = Array.from(list.querySelectorAll('.shot-item'));
+            const nextItem = items.find(item => parseFloat(item.dataset.time) > timeOrIndex);
+            if (nextItem) { list.insertBefore(div, nextItem); } else { list.appendChild(div); }
+            
+            // 每次插入都更新序号
+            updateIndices();
+        }
+
+        function toggleHeader(el, e) {
+            if (e.target.tagName === 'BUTTON') return;
+            el.classList.toggle('is-header');
+            updateIndices();
+        }
+        
+        function removeShot(btn, e) {
+            e.stopPropagation(); 
+            btn.closest('.shot-item').remove();
+            shotCount--;
+            countBadge.innerText = shotCount;
+            if(shotCount === 0) {
+                document.querySelector('.empty-tip').style.display = 'flex';
+                btnGenerate.disabled = true;
+            } else {
+                updateIndices();
+            }
+        }
+
+        // ========================
+        // V1.7 新增：智能序号计算
+        // ========================
+        function updateIndices() {
+            const list = document.getElementById('shot-list');
+            const items = Array.from(list.querySelectorAll('.shot-item'));
+            if (items.length === 0) return;
+
+            // 1. 强制第一张为主图
+            if (!items[0].classList.contains('is-header')) {
+                items[0].classList.add('is-header');
+            }
+
+            // 2. 遍历计算分组序号
+            let currentCount = 0;
+            items.forEach((item) => {
+                const label = item.querySelector('.status-label');
+                if (item.classList.contains('is-header')) {
+                    // 遇到主图，重置为 1
+                    currentCount = 1;
+                    label.innerText = "#" + currentCount;
+                } else {
+                    currentCount++;
+                    label.innerText = currentCount;
+                }
+            });
+        }
+
+        const resultModal = document.getElementById('result-modal');
+        const finalContainer = document.getElementById('final-container');
+        const loadingSpinner = document.getElementById('generating-loading');
+        
+        function openPreview() { resultModal.classList.remove('hidden'); updateStitch(); }
+        function closePreview() { resultModal.classList.add('hidden'); }
+
+        let stitchTimer;
+        function updateStitch() {
+            const cropPercent = document.getElementById('crop-slider').value;
+            document.getElementById('crop-value').innerText = cropPercent + "%";
+            loadingSpinner.classList.remove('hidden');
+            clearTimeout(stitchTimer);
+            stitchTimer = setTimeout(() => runStitch(cropPercent), 100);
+        }
+
+        // ========================
+        // V1.7 修改：生成逻辑 + 暗房画廊
+        // ========================
+        async function runStitch(cropPercent) {
+            const items = Array.from(document.querySelectorAll('.shot-item'));
+            if (items.length === 0) return;
+            items.sort((a, b) => parseFloat(a.dataset.time) - parseFloat(b.dataset.time));
+
+            let groups = [];
+            let currentGroup = [];
+            items.forEach((item, index) => {
+                if (index === 0 || item.classList.contains('is-header')) {
+                    if (currentGroup.length > 0) groups.push(currentGroup);
+                    currentGroup = [item];
+                } else {
+                    currentGroup.push(item);
+                }
+            });
+            if (currentGroup.length > 0) groups.push(currentGroup);
+
+            finalContainer.innerHTML = '';
+
+            for (let gIndex = 0; gIndex < groups.length; gIndex++) {
+                const groupItems = groups[gIndex];
+                const dataUrl = await generateSingleImage(groupItems, cropPercent);
+                
+                // V1.7 横向排列容器
+                const wrapper = document.createElement('div');
+                wrapper.className = "flex flex-col items-center gap-6 shrink-0"; // shrink-0 保证不挤压
+                
+                // 胶片感图片：随机旋转 + 阴影
+                const rotateDeg = (Math.random() * 2 - 1).toFixed(1);
+                const img = document.createElement('img');
+                img.src = dataUrl;
+                // 最大高度 80vh，保持图片不超出屏幕太多
+                img.className = "border-[8px] border-white shadow-[0px_20px_50px_rgba(0,0,0,0.5)] cursor-pointer hover:scale-[1.02] transition-transform duration-300";
+                img.style.maxHeight = "75vh"; 
+                img.style.width = "auto";
+                img.style.transform = `rotate(${rotateDeg}deg)`;
+                img.onclick = () => {
+                     // 点击图片也能下载
+                     const link = document.createElement('a');
+                    link.download = `CineStitch_Part_${gIndex + 1}.jpg`;
+                    link.href = dataUrl;
+                    link.click();
+                };
+                
+                const downloadBtn = document.createElement('button');
+                downloadBtn.className = "sketch-btn-secondary px-6 py-2 text-xl font-bold border-white text-white bg-transparent hover:bg-white hover:text-black";
+                downloadBtn.innerText = `下载第 ${gIndex + 1} 组 (#1-${groupItems.length})`;
+                downloadBtn.onclick = () => {
+                    const link = document.createElement('a');
+                    link.download = `CineStitch_Part_${gIndex + 1}.jpg`;
+                    link.href = dataUrl;
+                    link.click();
+                }
+
+                wrapper.appendChild(img);
+                wrapper.appendChild(downloadBtn);
+                finalContainer.appendChild(wrapper);
+            }
+            
+            loadingSpinner.classList.add('hidden');
+        }
+
+        async function generateSingleImage(items, cropPercent) {
+            const firstImg = items[0].querySelector('img');
+            await ensureImageLoaded(firstImg);
+            const originalW = firstImg.naturalWidth;
+            const originalH = firstImg.naturalHeight;
+            const subtitleH = originalH * (cropPercent / 100);
+            const headerH = originalH; 
+            const totalH = headerH + ((items.length - 1) * subtitleH);
+
+            const canvas = document.createElement('canvas');
+            canvas.width = originalW;
+            canvas.height = totalH;
+            const ctx = canvas.getContext('2d');
+
+            ctx.fillStyle = "white";
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            ctx.drawImage(firstImg, 0, 0);
+
+            for (let i = 1; i < items.length; i++) {
+                const img = items[i].querySelector('img');
+                await ensureImageLoaded(img);
+                const sy = img.naturalHeight - subtitleH; 
+                const dy = headerH + ((i - 1) * subtitleH);
+                ctx.drawImage(img, 0, sy, img.naturalWidth, subtitleH, 0, dy, originalW, subtitleH);
+            }
+            return canvas.toDataURL('image/jpeg', 0.9);
+        }
+
+        function ensureImageLoaded(img) {
+            return new Promise(resolve => {
+                if (img.complete) resolve(); else img.onload = resolve;
+            });
+        }
+    </script>
+</body>
+</html>
